@@ -5,26 +5,70 @@ import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../api/client";
 
 export default function DashboardPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [dashboard, setDashboard] = useState(null);
   const [projects, setProjects] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [projectForm, setProjectForm] = useState({
+    name: "",
+    description: "",
+    memberIds: [],
+  });
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const [dashboardData, projectsData] = await Promise.all([
-          apiRequest("/dashboard/me", { token }),
-          apiRequest("/projects", { token }),
-        ]);
-        setDashboard(dashboardData);
-        setProjects(projectsData);
-      } catch (err) {
-        setError(err.message);
+  const loadData = async () => {
+    try {
+      const [dashboardData, projectsData] = await Promise.all([
+        apiRequest("/dashboard/me", { token }),
+        apiRequest("/projects", { token }),
+      ]);
+      setDashboard(dashboardData);
+      setProjects(projectsData);
+
+      if (user?.role === "admin") {
+        const usersData = await apiRequest("/users", { token });
+        setUsers(usersData);
       }
-    };
-    load();
-  }, [token]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [token, user?.role]);
+
+  const handleProjectMemberChange = (memberId) => {
+    setProjectForm((prev) => {
+      const selected = new Set(prev.memberIds);
+      if (selected.has(memberId)) {
+        selected.delete(memberId);
+      } else {
+        selected.add(memberId);
+      }
+      return { ...prev, memberIds: Array.from(selected) };
+    });
+  };
+
+  const createProject = async (event) => {
+    event.preventDefault();
+    setError("");
+    try {
+      await apiRequest("/projects", {
+        method: "POST",
+        token,
+        body: projectForm,
+      });
+      setProjectForm({
+        name: "",
+        description: "",
+        memberIds: [],
+      });
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   return (
     <main className="page-wrap">
@@ -71,6 +115,54 @@ export default function DashboardPage() {
               </ul>
             )}
           </section>
+
+          {user?.role === "admin" && (
+            <section className="card">
+              <h3>Create project</h3>
+              <form onSubmit={createProject} className="task-form">
+                <input
+                  placeholder="Project name"
+                  value={projectForm.name}
+                  onChange={(e) =>
+                    setProjectForm((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  required
+                />
+                <input
+                  placeholder="Short description"
+                  value={projectForm.description}
+                  onChange={(e) =>
+                    setProjectForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
+                />
+                <div className="checkbox-list">
+                  <p className="muted">Select initial members (optional)</p>
+                  {users.length === 0 ? (
+                    <p className="muted">No users found yet.</p>
+                  ) : (
+                    users
+                      .filter((entry) => entry._id !== user.id)
+                      .map((entry) => (
+                        <label key={entry._id} className="checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={projectForm.memberIds.includes(entry._id)}
+                            onChange={() => handleProjectMemberChange(entry._id)}
+                          />
+                          <span>
+                            {entry.name} ({entry.email})
+                          </span>
+                        </label>
+                      ))
+                  )}
+                </div>
+                <button>Create project</button>
+              </form>
+            </section>
+          )}
         </>
       )}
     </main>

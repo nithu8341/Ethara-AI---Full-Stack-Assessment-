@@ -15,8 +15,10 @@ export default function ProjectPage() {
   const { projectId } = useParams();
   const { token, user } = useAuth();
   const [projects, setProjects] = useState([]);
+  const [users, setUsers] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [taskForm, setTaskForm] = useState(defaultTaskForm);
+  const [memberSelection, setMemberSelection] = useState("");
   const [error, setError] = useState("");
 
   const project = useMemo(
@@ -31,6 +33,11 @@ export default function ProjectPage() {
     ]);
     setProjects(projectList);
     setTasks(projectTasks);
+
+    if (user?.role === "admin") {
+      const usersData = await apiRequest("/users", { token });
+      setUsers(usersData);
+    }
   };
 
   useEffect(() => {
@@ -67,6 +74,24 @@ export default function ProjectPage() {
     }
   };
 
+  const updateMembers = async ({ addMemberIds = [], removeMemberIds = [] }) => {
+    try {
+      await apiRequest(`/projects/${projectId}/members`, {
+        method: "PATCH",
+        token,
+        body: { addMemberIds, removeMemberIds },
+      });
+      setMemberSelection("");
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const availableUsers = users.filter(
+    (entry) => !project?.members?.some((member) => member._id === entry._id)
+  );
+
   return (
     <main className="page-wrap">
       <TopBar />
@@ -77,6 +102,56 @@ export default function ProjectPage() {
         <h2>{project?.name || "Project"}</h2>
         <p className="muted">{project?.description || "No description"}</p>
       </section>
+
+      {user?.role === "admin" && project && (
+        <section className="card">
+          <h3>Manage members</h3>
+          <div className="inline-form">
+            <select
+              value={memberSelection}
+              onChange={(e) => setMemberSelection(e.target.value)}
+            >
+              <option value="">Select user to add...</option>
+              {availableUsers.map((entry) => (
+                <option key={entry._id} value={entry._id}>
+                  {entry.name} ({entry.email})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!memberSelection}
+              onClick={() => updateMembers({ addMemberIds: [memberSelection] })}
+            >
+              Add member
+            </button>
+          </div>
+
+          <p className="muted">Current members</p>
+          <ul>
+            {project.members.map((member) => (
+              <li key={member._id} className="task-row">
+                <span>
+                  {member.name} ({member.email})
+                </span>
+                {member._id !== user.id ? (
+                  <button
+                    type="button"
+                    className="ghost-btn"
+                    onClick={() =>
+                      updateMembers({ removeMemberIds: [member._id] })
+                    }
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <span className="muted">Creator session</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <h3>Tasks</h3>

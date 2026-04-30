@@ -143,6 +143,40 @@ button {
   grid-column: span 2;
 }
 
+.checkbox-list {
+  grid-column: span 2;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.checkbox-row input {
+  width: auto;
+}
+
+.inline-form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.inline-form select {
+  flex: 1;
+}
+
+.inline-form button {
+  width: auto;
+  margin-top: 0;
+}
+
 @media (max-width: 760px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -154,5 +188,18 @@ button {
 
   .task-form button {
     grid-column: span 1;
+  }
+
+  .checkbox-list {
+    grid-column: span 1;
+  }
+
+  .inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inline-form button {
+    width: 100%;
   }
 }
